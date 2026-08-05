@@ -1,7 +1,6 @@
 import express from "express";
 import {nanoid} from "nanoid"
 import dotenv from "dotenv"
-import connectDB from "./src/config/monogo.config.js"
 import short_url from "./src/routes/short_url.route.js"
 import user_routes from "./src/routes/user.routes.js"
 import auth_routes from "./src/routes/auth.routes.js"
@@ -11,7 +10,9 @@ import cors from "cors"
 import { attachUser } from "./src/utils/attachUser.js";
 import cookieParser from "cookie-parser"
 
-dotenv.config("./.env")
+dotenv.config()
+
+const { default: connectDB } = await import("./src/config/monogo.config.js")
 
 const app = express();
 
@@ -33,9 +34,14 @@ app.get("/:id",redirectFromShortUrl)
 
 app.use(errorHandler)
 
-app.listen(3000,()=>{
-    connectDB()
-    console.log("Server is running on http://localhost:3000");
+const PORT = process.env.PORT || 3000
+
+connectDB().then(() => {
+    app.listen(PORT, () => {
+        console.log(`Server is running on http://localhost:${PORT}`);
+    })
+}).catch((err) => {
+    console.error('Failed to connect to DB, server not started', err)
 })
 
 // GET - Redirection 
