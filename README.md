@@ -3,6 +3,9 @@
 A full-stack URL shortener built with Node.js, Express 5, MongoDB/Mongoose, and React 19 (Vite + Tailwind CSS + TanStack Router & Query + Redux Toolkit). Engineered with security hardening, custom alias management, link expiration, privacy-conscious click analytics, observability endpoints, Docker Compose orchestration, and GitHub Actions CI/CD.
 
 ---
+<img width="1917" height="861" alt="image" src="https://github.com/user-attachments/assets/d05fe500-ee8b-4235-9479-00ae2b04a45c" />
+<img width="1917" height="853" alt="image" src="https://github.com/user-attachments/assets/99341d6a-08bf-49be-b0bd-d702246e464e" />
+
 
 ## 1. Project Overview & Problem Statement
 
