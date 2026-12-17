@@ -26,7 +26,7 @@ const mockRouterPlugin = {
     build.onLoad({ filter: /^mock-router$/, namespace: "mock" }, () => ({
       contents: `
         import React from "react";
-        export const Link = ({ to, children, ...props }) => React.createElement("a", { href: to, ...props }, children);
+        export const Link = ({ to, activeProps: _a, inactiveProps: _i, children, ...props }) => React.createElement("a", { href: to, ...props }, children);
         export const useNavigate = () => () => {};
       `,
       loader: "js",

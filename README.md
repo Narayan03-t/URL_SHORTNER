@@ -204,7 +204,7 @@ docker compose down        # Stop containers (preserves database volume)
 docker compose down -v     # Stop containers and remove database volume
 ```
 
-> Note: Set `JWT_SECRET` in a root `.env` file before running `docker compose up` outside local testing.
+> Note: Set `JWT_SECRET` in a root `.env` file before running `docker compose up` outside local testing. Compose automatically routes to `mongodb://mongodb:27017/url_shortener` and `http://localhost:8080` unless overridden with `DOCKER_MONGO_URI`, `DOCKER_APP_URL`, or `DOCKER_CORS_ORIGINS`.
 
 ---
 
@@ -307,7 +307,6 @@ npm run build
 - Rate limiting uses in-memory per-process buckets; multi-instance horizontal scaling would require a shared store (e.g., Redis) for global rate-limit counters.
 - Click analytics writes synchronously to MongoDB on redirect; at high traffic (>1,000 req/s), buffering click events or offloading writes would reduce redirect tail latency.
 - Country-level geo-analytics is intentionally omitted until a privacy-safe local GeoIP database (e.g., MaxMind GeoLite2) is added without sending user IPs to third-party APIs.
-- Docker Compose container runtime build (`docker compose up --build`) is validated via `docker compose config --quiet` locally and in CI, and requires a running Docker daemon to execute locally.
 
 ### Future Improvements
 - Refresh-token rotation and email verification / password reset flows.

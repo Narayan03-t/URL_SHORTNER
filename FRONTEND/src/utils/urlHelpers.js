@@ -23,6 +23,8 @@ const RESERVED_ALIASES = new Set([
 
 const ALIAS_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/;
 
+const pad2 = (n) => String(n).padStart(2, "0");
+
 export const validateUrlInput = (rawUrl) => {
   const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
   if (!trimmed) {
@@ -85,14 +87,37 @@ export const copyTextToClipboard = async (text) => {
   return false;
 };
 
+export const isExpiringSoon = (expiresAt, withinDays = 7) => {
+  if (!expiresAt) return false;
+  const ts = new Date(expiresAt).getTime();
+  if (Number.isNaN(ts)) return false;
+  const now = Date.now();
+  return ts > now && ts <= now + withinDays * 24 * 60 * 60 * 1000;
+};
+
 export const getUrlStatus = (url) => {
   if (!url?.isActive) {
     return { label: "Disabled", tone: "slate" };
   }
   if (url.isExpired || (url.expiresAt && new Date(url.expiresAt).getTime() <= Date.now())) {
-    return { label: "Expired", tone: "amber" };
+    return { label: "Expired", tone: "rose" };
+  }
+  if (isExpiringSoon(url.expiresAt, 7)) {
+    return { label: "Expiring soon", tone: "amber" };
   }
   return { label: "Active", tone: "emerald" };
+};
+
+export const formatRelativeExpiry = (isoDate) => {
+  if (!isoDate) return "";
+  const diffMs = new Date(isoDate).getTime() - Date.now();
+  if (Number.isNaN(diffMs) || diffMs <= 0) return "";
+  const totalHours = Math.ceil(diffMs / (1000 * 60 * 60));
+  if (totalHours < 24) {
+    return `in ${totalHours}h`;
+  }
+  const days = Math.ceil(totalHours / 24);
+  return `in ${days}d`;
 };
 
 export const formatShortDate = (isoDate) => {
@@ -104,6 +129,42 @@ export const formatShortDate = (isoDate) => {
     day: "numeric",
     year: "numeric",
   });
+};
+
+export const formatDateTimeLocal = (isoDate) => {
+  if (!isoDate) return "—";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+export const formatFullDateTimeWithTz = (isoDate) => {
+  if (!isoDate) return "";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+};
+
+/**
+ * Converts an ISO timestamp (or Date) into a local "YYYY-MM-DDTHH:mm" string
+ * suitable for <input type="datetime-local"> without shifting by UTC offset.
+ */
+export const toLocalDateTimeInputValue = (value) => {
+  if (!value) return "";
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(
+    d.getHours()
+  )}:${pad2(d.getMinutes())}`;
 };
 
 export const computeExpirationIso = (preset, customDateTime) => {

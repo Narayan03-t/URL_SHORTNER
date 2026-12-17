@@ -63,6 +63,7 @@ const RegisterForm = ({ onSwitchToLogin }) => {
 
         {error && (
           <div
+            id="register-error"
             role="alert"
             className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg"
           >
@@ -82,6 +83,8 @@ const RegisterForm = ({ onSwitchToLogin }) => {
             placeholder="Alex Rivera"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "register-error" : undefined}
             required
           />
         </div>
@@ -98,6 +101,8 @@ const RegisterForm = ({ onSwitchToLogin }) => {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "register-error" : undefined}
             required
           />
         </div>
@@ -114,6 +119,8 @@ const RegisterForm = ({ onSwitchToLogin }) => {
             placeholder="Minimum 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "register-error" : undefined}
             required
             minLength={6}
           />

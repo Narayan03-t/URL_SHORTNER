@@ -49,6 +49,7 @@ const LoginForm = ({ onSwitchToRegister }) => {
 
         {error && (
           <div
+            id="login-error"
             role="alert"
             className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg"
           >
@@ -68,6 +69,8 @@ const LoginForm = ({ onSwitchToRegister }) => {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "login-error" : undefined}
             required
           />
         </div>
@@ -84,6 +87,8 @@ const LoginForm = ({ onSwitchToRegister }) => {
             placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "login-error" : undefined}
             required
           />
         </div>

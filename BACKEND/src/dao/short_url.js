@@ -108,6 +108,7 @@ export const listUserUrlsPaginated = async (
   { search = "", status = "all", sort = "newest", page = 1, limit = 10 }
 ) => {
   const now = new Date();
+  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const baseMatch = { user: new mongoose.Types.ObjectId(String(userId)) };
   const query = { ...baseMatch };
 
@@ -158,6 +159,22 @@ export const listUserUrlsPaginated = async (
               ],
             },
           },
+          expiringSoonUrls: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$isActive", true] },
+                    { $ne: ["$expiresAt", null] },
+                    { $gt: ["$expiresAt", now] },
+                    { $lte: ["$expiresAt", sevenDaysFromNow] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
         },
       },
     ]),
@@ -168,8 +185,9 @@ export const listUserUrlsPaginated = async (
         totalUrls: summaryAgg[0].totalUrls,
         totalClicks: summaryAgg[0].totalClicks,
         activeUrls: summaryAgg[0].activeUrls,
+        expiringSoonUrls: summaryAgg[0].expiringSoonUrls,
       }
-    : { totalUrls: 0, totalClicks: 0, activeUrls: 0 };
+    : { totalUrls: 0, totalClicks: 0, activeUrls: 0, expiringSoonUrls: 0 };
 
   return {
     urls,

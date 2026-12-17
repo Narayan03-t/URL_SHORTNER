@@ -3,10 +3,12 @@ import { useSelector } from "react-redux";
 import { Link } from "@tanstack/react-router";
 import { checkAliasAvailability, createShortUrl } from "../api/shortUrl.api";
 import { queryClient } from "../main";
+import { useToast } from "../utils/toastContext";
 import {
   computeExpirationIso,
   copyTextToClipboard,
-  formatShortDate,
+  formatDateTimeLocal,
+  toLocalDateTimeInputValue,
   validateAliasInput,
   validateUrlInput,
 } from "../utils/urlHelpers";
@@ -25,6 +27,7 @@ const UrlForm = () => {
 
   const [aliasStatus, setAliasStatus] = useState({ state: "idle", message: "" });
   const { isAuthenticated } = useSelector((state) => state.auth);
+  const { showToast } = useToast();
 
   useEffect(() => {
     const trimmed = customAlias.trim();
@@ -107,10 +110,14 @@ const UrlForm = () => {
       setCustomAlias("");
       setExpirationPreset("never");
       setCustomExpiration("");
+      queryClient.invalidateQueries({ queryKey: ["dashboardSummary"] });
       queryClient.invalidateQueries({ queryKey: ["userUrls"] });
       queryClient.invalidateQueries({ queryKey: ["analyticsOverview"] });
+      showToast({ type: "success", message: "Short link created and ready to copy." });
     } catch (err) {
-      setError(err.message || "Could not shorten URL. Please try again.");
+      const msg = err.message || "Could not shorten URL. Please try again.";
+      setError(msg);
+      showToast({ type: "error", message: msg });
     } finally {
       setSubmitting(false);
     }
@@ -118,9 +125,18 @@ const UrlForm = () => {
 
   const handleCopy = async () => {
     if (!createdResult?.shortUrl) return;
-    await copyTextToClipboard(createdResult.shortUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      const ok = await copyTextToClipboard(createdResult.shortUrl);
+      if (!ok) {
+        showToast({ type: "error", message: "Clipboard access was blocked by the browser." });
+        return;
+      }
+      setCopied(true);
+      showToast({ type: "success", message: "Short link copied to clipboard." });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast({ type: "error", message: "Could not copy link to clipboard." });
+    }
   };
 
   return (
@@ -137,7 +153,7 @@ const UrlForm = () => {
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://example.com/articles/system-design"
             required
-            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
           />
         </div>
 
@@ -147,17 +163,22 @@ const UrlForm = () => {
               <label htmlFor="custom-alias" className="block text-sm font-medium text-slate-700 mb-1.5">
                 Custom alias <span className="text-slate-400 font-normal">(optional)</span>
               </label>
-              <input
-                type="text"
-                id="custom-alias"
-                value={customAlias}
-                onChange={(e) => setCustomAlias(e.target.value)}
-                placeholder="e.g. portfolio"
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-              />
+              <div className="flex rounded-lg border border-slate-300 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-indigo-500 overflow-hidden bg-white">
+                <span className="inline-flex items-center px-3 bg-slate-50 border-r border-slate-200 text-xs font-mono text-slate-500 select-none">
+                  /
+                </span>
+                <input
+                  type="text"
+                  id="custom-alias"
+                  value={customAlias}
+                  onChange={(e) => setCustomAlias(e.target.value)}
+                  placeholder="portfolio"
+                  className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
+                />
+              </div>
               {aliasStatus.state !== "idle" && (
                 <p
-                  className={`mt-1 text-xs font-medium ${
+                  className={`mt-1.5 text-xs font-medium ${
                     aliasStatus.state === "available"
                       ? "text-emerald-600"
                       : aliasStatus.state === "checking"
@@ -186,7 +207,7 @@ const UrlForm = () => {
               id="expiration-preset"
               value={expirationPreset}
               onChange={(e) => setExpirationPreset(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             >
               <option value="never">Never expires</option>
               <option value="24h">24 hours</option>
@@ -199,15 +220,19 @@ const UrlForm = () => {
 
         {expirationPreset === "custom" && (
           <div>
-            <label htmlFor="custom-expiration" className="block text-sm font-medium text-slate-700 mb-1.5">
-              Expires at
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="custom-expiration" className="block text-sm font-medium text-slate-700">
+                Expires at
+              </label>
+              <span className="text-[11px] text-slate-500">Uses your local timezone</span>
+            </div>
             <input
               type="datetime-local"
               id="custom-expiration"
+              min={toLocalDateTimeInputValue(new Date())}
               value={customExpiration}
               onChange={(e) => setCustomExpiration(e.target.value)}
-              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
         )}
@@ -224,7 +249,7 @@ const UrlForm = () => {
               maxLength={120}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Resume portfolio link"
-              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             />
           </div>
         )}
@@ -241,7 +266,7 @@ const UrlForm = () => {
         <button
           type="submit"
           disabled={submitting || aliasStatus.state === "invalid" || aliasStatus.state === "taken"}
-          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer text-sm"
         >
           {submitting ? "Shortening URL..." : "Shorten URL"}
         </button>
@@ -252,13 +277,13 @@ const UrlForm = () => {
           aria-live="polite"
           className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 space-y-2.5"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
               Short URL ready
             </span>
             {createdResult.data?.expiresAt && (
               <span className="text-xs text-slate-600">
-                Expires {formatShortDate(createdResult.data.expiresAt)}
+                Expires {formatDateTimeLocal(createdResult.data.expiresAt)}
               </span>
             )}
           </div>
@@ -286,7 +311,7 @@ const UrlForm = () => {
                 href={createdResult.shortUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Visit
               </a>
