@@ -62,7 +62,7 @@ flowchart LR
 
 | Layer | Technologies |
 | --- | --- |
-| **Backend** | Node.js 22 (ESM), Express 5, Mongoose 8, MongoDB 8, `jsonwebtoken`, `bcryptjs`, `nanoid`, `cors`, `cookie-parser`, `dotenv` |
+| **Backend** | Node.js 22 (ESM), Express 5, Mongoose 9, MongoDB 8, `jsonwebtoken`, `bcryptjs`, `nanoid`, `cors`, `cookie-parser`, `dotenv` |
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, TanStack Router, TanStack Query, Redux Toolkit, Axios |
 | **Testing** | Node.js built-in test runner (`node --test`), `esbuild` + `react-dom/server` SSR component tests, ESLint 9 |
 | **Containers & CI/CD** | Docker (multi-stage, non-root), Nginx Unprivileged, Docker Compose, GitHub Actions |

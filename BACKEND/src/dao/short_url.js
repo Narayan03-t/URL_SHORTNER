@@ -78,7 +78,7 @@ export const updateShortUrlById = async (id, updates) => {
     return await UrlModel.findByIdAndUpdate(
       id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
   } catch (err) {
     if (err.code === 11000) {
