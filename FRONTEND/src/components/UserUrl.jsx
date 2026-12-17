@@ -1,134 +1,500 @@
-import React, { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { getAllUserUrls } from '../api/user.api'
+import React, { useEffect, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { deleteUserUrl, getUserUrls, updateUserUrl } from "../api/shortUrl.api";
+import { queryClient } from "../main";
+import {
+  copyTextToClipboard,
+  formatShortDate,
+  getUrlStatus,
+  validateAliasInput,
+  validateUrlInput,
+} from "../utils/urlHelpers";
+import { UrlAnalyticsModal } from "./AnalyticsPanel";
 
-const UserUrl = () => {
-  const { data: urls, isLoading, isError, error } = useQuery({
-    queryKey: ['userUrls'],
-    queryFn: getAllUserUrls,
-    refetchInterval: 30000, // Refetch every 30 seconds to update click counts
-    staleTime: 0, // Consider data stale immediately so it refetches when invalidated
-  })
-  const [copiedId, setCopiedId] = useState(null)
-  const handleCopy = (url, id) => {
-    navigator.clipboard.writeText(url)
-    setCopiedId(id)
-    
-    // Reset the copied state after 2 seconds
-    setTimeout(() => {
-      setCopiedId(null)
-    }, 2000)
-  }
+const STATUS_BADGE_STYLES = {
+  emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  amber: "bg-amber-50 text-amber-700 border-amber-200",
+  slate: "bg-slate-100 text-slate-600 border-slate-200",
+};
 
-  if (isLoading) {
-    return (
-      <div className="flex justify-center my-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
-      </div>
-    )
-  }
+const EditUrlModal = ({ item, onClose, onSaved }) => {
+  const [fullUrl, setFullUrl] = useState(item.full_url || "");
+  const [customAlias, setCustomAlias] = useState(item.short_url || "");
+  const [title, setTitle] = useState(item.title || "");
+  const [expiresAt, setExpiresAt] = useState(
+    item.expiresAt ? new Date(item.expiresAt).toISOString().slice(0, 16) : ""
+  );
+  const [isActive, setIsActive] = useState(item.isActive !== false);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  if (isError) {
-    return (
-      <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded my-4">
-        Error loading your URLs: {error.message}
-      </div>
-    )
-  }
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setError("");
 
-  if (!urls.urls || urls.urls.length === 0) {
-    return (
-      <div className="text-center text-gray-500 my-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
-        <svg className="w-12 h-12 mx-auto text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-        </svg>
-        <p className="text-lg font-medium">No URLs found</p>
-        <p className="mt-1">You haven't created any shortened URLs yet.</p>
-      </div>
-    )
-  }
+    const urlCheck = validateUrlInput(fullUrl);
+    if (!urlCheck.valid) {
+      setError(urlCheck.message);
+      return;
+    }
+
+    const payload = {
+      url: urlCheck.normalized,
+      title: title.trim(),
+      isActive,
+      expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+    };
+
+    if (customAlias.trim() !== item.short_url) {
+      const aliasCheck = validateAliasInput(customAlias);
+      if (!aliasCheck.valid) {
+        setError(aliasCheck.message);
+        return;
+      }
+      payload.customAlias = aliasCheck.alias;
+    }
+
+    setSaving(true);
+    try {
+      await updateUserUrl(item._id, payload);
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to update URL");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="bg-white rounded-lg mt-5 shadow-md overflow-hidden">
-      
-      <div className="overflow-x-auto h-56">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Original URL
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Short URL
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Clicks
-              </th>
-              <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {urls.urls.reverse().map((url) => (
-              <tr key={url._id} className="hover:bg-gray-50">
-                <td className="px-6 py-4">
-                  <div className="text-sm text-gray-900 truncate max-w-xs">
-                    {url.full_url}
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="text-sm">
-                    <a 
-                      href={`http://localhost:3000/${url.short_url}`} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-900 hover:underline"
-                    >
-                      {`localhost:3000/${url.short_url}`}
-                    </a>
-                  </div>
-                </td>
-                <td className="px-6 py-4">
-                  <div className="text-sm text-gray-900">
-                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                      {url.clicks} {url.clicks === 1 ? 'click' : 'clicks'}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-6 py-4 text-sm font-medium">
-                  <button
-                    onClick={() => handleCopy(`http://localhost:3000/${url.short_url}`, url._id)}
-                    className={`inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md shadow-sm ${
-                      copiedId === url._id
-                        ? 'bg-green-600 text-white hover:bg-green-700'
-                        : 'bg-blue-600 text-white hover:bg-blue-700'
-                    } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors duration-200`}
-                  >
-                    {copiedId === url._id ? (
-                      <>
-                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
-                        </svg>
-                        Copied!
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
-                        </svg>
-                        Copy URL
-                      </>
-                    )}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-url-title"
+    >
+      <form
+        onSubmit={handleSave}
+        className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <h2 id="edit-url-title" className="text-lg font-bold text-slate-900">
+            Edit Short Link
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-sm text-slate-500 hover:text-slate-700 cursor-pointer"
+          >
+            Cancel
+          </button>
+        </div>
 
-export default UserUrl
+        {error && (
+          <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            {error}
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="edit-full-url" className="block text-sm font-medium text-slate-700 mb-1">
+            Destination URL
+          </label>
+          <input
+            id="edit-full-url"
+            type="url"
+            value={fullUrl}
+            onChange={(e) => setFullUrl(e.target.value)}
+            required
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="edit-alias" className="block text-sm font-medium text-slate-700 mb-1">
+            Short code / Custom alias
+          </label>
+          <input
+            id="edit-alias"
+            type="text"
+            value={customAlias}
+            onChange={(e) => setCustomAlias(e.target.value)}
+            required
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="edit-title" className="block text-sm font-medium text-slate-700 mb-1">
+            Label / Note
+          </label>
+          <input
+            id="edit-title"
+            type="text"
+            maxLength={120}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="edit-expires" className="block text-sm font-medium text-slate-700 mb-1">
+            Expiration (leave empty for never)
+          </label>
+          <input
+            id="edit-expires"
+            type="datetime-local"
+            value={expiresAt}
+            onChange={(e) => setExpiresAt(e.target.value)}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isActive}
+            onChange={(e) => setIsActive(e.target.checked)}
+            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          <span>Link is active (uncheck to disable redirects)</span>
+        </label>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+          >
+            {saving ? "Saving..." : "Save changes"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+const UserUrl = () => {
+  const [searchInput, setSearchInput] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("newest");
+  const [page, setPage] = useState(1);
+
+  const [copiedId, setCopiedId] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
+  const [analyticsItem, setAnalyticsItem] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["userUrls", { search: debouncedSearch, status, sort, page }],
+    queryFn: () => getUserUrls({ search: debouncedSearch, status, sort, page, limit: 8 }),
+    refetchInterval: 30000,
+    staleTime: 0,
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ["userUrls"] });
+    queryClient.invalidateQueries({ queryKey: ["analyticsOverview"] });
+  };
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }) => updateUserUrl(id, { isActive }),
+    onSuccess: () => {
+      setActionError("");
+      invalidateAll();
+    },
+    onError: (err) => setActionError(err.message || "Could not update status"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => deleteUserUrl(id),
+    onSuccess: () => {
+      setConfirmDeleteId(null);
+      setActionError("");
+      invalidateAll();
+    },
+    onError: (err) => setActionError(err.message || "Could not delete URL"),
+  });
+
+  const handleCopy = async (shortUrl, id) => {
+    await copyTextToClipboard(shortUrl);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const urls = data?.urls || [];
+  const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
+
+  return (
+    <section aria-label="Your shortened URLs" className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-slate-900">Your Links</h2>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            aria-label="Search links"
+            placeholder="Search alias, URL, or label..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+
+          <select
+            aria-label="Filter by status"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="expired">Expired</option>
+            <option value="disabled">Disabled</option>
+          </select>
+
+          <select
+            aria-label="Sort links"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="clicks_desc">Most clicked</option>
+            <option value="clicks_asc">Least clicked</option>
+          </select>
+        </div>
+      </div>
+
+      {actionError && (
+        <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+          {actionError}
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex justify-center py-12 bg-white rounded-xl border border-slate-200">
+          <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-600 border-t-transparent" />
+        </div>
+      ) : isError ? (
+        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
+          Error loading your URLs: {error?.message}
+        </div>
+      ) : urls.length === 0 ? (
+        <div className="text-center text-slate-500 py-12 px-4 bg-white rounded-xl border border-slate-200">
+          <p className="text-base font-semibold text-slate-700">No links match your filter</p>
+          <p className="text-sm mt-1">
+            {debouncedSearch || status !== "all"
+              ? "Try clearing your search or status filter."
+              : "Shorten your first URL above to start tracking clicks."}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Short Link
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Destination
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Clicks
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Expires
+                    </th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {urls.map((item) => {
+                    const badge = getUrlStatus(item);
+                    return (
+                      <tr key={item._id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3.5 align-top">
+                          <a
+                            href={item.shortUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm font-mono font-semibold text-indigo-600 hover:underline block"
+                          >
+                            /{item.short_url}
+                          </a>
+                          {item.title && (
+                            <span className="text-xs text-slate-500 block mt-0.5">{item.title}</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top max-w-xs">
+                          <p className="text-sm text-slate-700 truncate" title={item.full_url}>
+                            {item.full_url}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            Created {formatShortDate(item.createdAt)}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                              STATUS_BADGE_STYLES[badge.tone]
+                            }`}
+                          >
+                            {badge.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {item.clicks}
+                          </span>
+                          {item.lastAccessedAt && (
+                            <span className="block text-[11px] text-slate-400">
+                              Last: {formatShortDate(item.lastAccessedAt)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-xs text-slate-600 whitespace-nowrap">
+                          {item.expiresAt ? formatShortDate(item.expiresAt) : "Never"}
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-right">
+                          <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(item.shortUrl, item._id)}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
+                                copiedId === item._id
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                              }`}
+                            >
+                              {copiedId === item._id ? "Copied!" : "Copy"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAnalyticsItem(item)}
+                              className="px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            >
+                              Analytics
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingItem(item)}
+                              className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleMutation.mutate({
+                                  id: item._id,
+                                  isActive: !item.isActive,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                            >
+                              {item.isActive ? "Disable" : "Enable"}
+                            </button>
+                            {confirmDeleteId === item._id ? (
+                              <button
+                                type="button"
+                                onClick={() => deleteMutation.mutate(item._id)}
+                                className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-600 text-white hover:bg-red-700 cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(item._id)}
+                                className="px-2.5 py-1 rounded-md text-xs font-medium bg-red-50 text-red-700 hover:bg-red-100 cursor-pointer"
+                              >
+                                Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between text-sm text-slate-600">
+              <span>
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {editingItem && (
+        <EditUrlModal
+          item={editingItem}
+          onClose={() => setEditingItem(null)}
+          onSaved={invalidateAll}
+        />
+      )}
+
+      {analyticsItem && (
+        <UrlAnalyticsModal urlItem={analyticsItem} onClose={() => setAnalyticsItem(null)} />
+      )}
+    </section>
+  );
+};
+
+export default UserUrl;

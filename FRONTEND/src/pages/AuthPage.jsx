@@ -1,16 +1,19 @@
-import React, { useState } from 'react'
-import LoginForm from '../components/LoginForm'
-import RegisterForm from '../components/RegisterForm'
+import React, { useState } from "react";
+import LoginForm from "../components/LoginForm";
+import RegisterForm from "../components/RegisterForm";
 
 const AuthPage = () => {
+  const [isLogin, setIsLogin] = useState(true);
 
-    const [login, setLogin] = useState(true)
+  return (
+    <div className="min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center p-4 sm:p-6">
+      {isLogin ? (
+        <LoginForm onSwitchToRegister={() => setIsLogin(false)} />
+      ) : (
+        <RegisterForm onSwitchToLogin={() => setIsLogin(true)} />
+      )}
+    </div>
+  );
+};
 
-    return (
-        <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
-            {login ? <LoginForm state={setLogin} /> : <RegisterForm state={setLogin} />}
-        </div>
-    )
-}
-
-export default AuthPage
+export default AuthPage;

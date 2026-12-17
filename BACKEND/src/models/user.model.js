@@ -1,38 +1,46 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
-const userSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 80,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
+    },
+    password: {
+      type: String,
+      required: true,
+      select: false,
+    },
+    avatar: {
+      type: String,
+      required: false,
+      default: "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp",
+    },
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  password: {
-    type: String,
-    required: true,
-    select: false,
-  },
-  avatar: {
-    type: String,
-    required: false,
-    default: "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp",
-  },
-});
+  { timestamps: true }
+);
 
 userSchema.methods.comparePassword = async function (password) {
   return await bcrypt.compare(password, this.password);
 };
 
-userSchema.set('toJSON', {
-  transform: function (doc, ret) {
+userSchema.set("toJSON", {
+  transform: function (_doc, ret) {
     delete ret.password;
     delete ret.__v;
     return ret;
-  }
+  },
 });
 
 userSchema.pre("save", async function (next) {

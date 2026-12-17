@@ -1,17 +1,39 @@
-import React from 'react'
-import HomePage from './pages/HomePage'
-import LoginForm from './components/LoginForm'
-import AuthPage from './pages/AuthPage'
-import { Outlet } from '@tanstack/react-router'
-import Navbar from './components/NavBar'
+import React, { useEffect } from "react";
+import { Outlet } from "@tanstack/react-router";
+import { useDispatch } from "react-redux";
+import Navbar from "./components/NavBar";
+import { getCurrentUser } from "./api/user.api";
+import { login, logout } from "./store/slice/authSlice";
 
 const RootLayout = () => {
-  return (
-    <>
-      <Navbar/>
-      <Outlet/>
-    </>
-  )
-}
+  const dispatch = useDispatch();
 
-export default RootLayout
+  useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((data) => {
+        if (active && data?.user) {
+          dispatch(login(data.user));
+        }
+      })
+      .catch(() => {
+        if (active) {
+          dispatch(logout());
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [dispatch]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      <Navbar />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+    </div>
+  );
+};
+
+export default RootLayout;

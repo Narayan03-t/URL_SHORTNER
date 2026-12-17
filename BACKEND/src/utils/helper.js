@@ -1,18 +1,22 @@
 import { nanoid } from "nanoid";
-import { cookieOptions } from "../config/config.js";
-import jsonwebtoken from "jsonwebtoken"
+import jsonwebtoken from "jsonwebtoken";
+import { getConfig, getJwtSecret } from "../config/config.js";
 
-export const generateNanoId = (length) =>{
-    return nanoid(length);
-}
+export const generateNanoId = (length = 7) => {
+  return nanoid(length);
+};
 
-export const signToken = (payload) =>{
-    return jsonwebtoken.sign(payload, process.env.JWT_SECRET, {expiresIn: "1h"})
-}
+export const signToken = (payload) => {
+  const { jwtExpiresIn } = getConfig();
+  return jsonwebtoken.sign(payload, getJwtSecret(), { expiresIn: jwtExpiresIn });
+};
 
-export const verifyToken = (token) =>{
+export const verifyToken = (token) => {
+  const decoded = jsonwebtoken.verify(token, getJwtSecret());
+  return decoded.id;
+};
 
-    const decoded = jsonwebtoken.verify(token, process.env.JWT_SECRET)
-    console.log(decoded.id)
-    return decoded.id
-}
+export const formatShortUrlOutput = (shortCode) => {
+  const { appUrl } = getConfig();
+  return `${appUrl}/${shortCode}`;
+};

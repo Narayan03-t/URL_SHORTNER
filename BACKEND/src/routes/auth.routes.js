@@ -1,12 +1,19 @@
-import express from "express"
-import { register_user, login_user,logout_user,get_current_user } from "../controller/auth.controller.js"
-import { authMiddleware } from "../middleware/auth.middleware.js"
+import express from "express";
+import {
+  get_current_user,
+  login_user,
+  logout_user,
+  register_user,
+} from "../controller/auth.controller.js";
+import { authMiddleware } from "../middleware/auth.middleware.js";
 
-const router = express.Router()
+export const createAuthRouter = (authRateLimiter) => {
+  const router = express.Router();
 
-router.post("/register", register_user)
-router.post("/login", login_user)
-router.post("/logout", logout_user)
-router.get("/me", authMiddleware,get_current_user)
+  router.post("/register", authRateLimiter, register_user);
+  router.post("/login", authRateLimiter, login_user);
+  router.post("/logout", logout_user);
+  router.get("/me", authMiddleware, get_current_user);
 
-export default router
+  return router;
+};

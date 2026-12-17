@@ -1,0 +1,93 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-and-deploy:
+    name: Publish Images & Deploy
+    runs-on: ubuntu-latest
+    if: >
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event.workflow_run.conclusion == 'success')
+    environment:
+      name: production
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify deployment secrets are configured
+        id: check-secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Deployment secrets (DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY) are not configured. Skipping remote deployment safely."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GitHub Container Registry
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push versioned container images
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          REGISTRY_PREFIX: ghcr.io/${{ github.repository_owner }}/url-shortener
+        run: |
+          docker build -t "${REGISTRY_PREFIX}-backend:${IMAGE_TAG}" -t "${REGISTRY_PREFIX}-backend:latest" ./BACKEND
+          docker build --build-arg VITE_API_URL="" -t "${REGISTRY_PREFIX}-frontend:${IMAGE_TAG}" -t "${REGISTRY_PREFIX}-frontend:latest" ./FRONTEND
+          docker push "${REGISTRY_PREFIX}-backend:${IMAGE_TAG}"
+          docker push "${REGISTRY_PREFIX}-backend:latest"
+          docker push "${REGISTRY_PREFIX}-frontend:${IMAGE_TAG}"
+          docker push "${REGISTRY_PREFIX}-frontend:latest"
+
+      - name: Deploy with health check and automatic rollback
+        if: steps.check-secrets.outputs.configured == 'true'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/url-shortener' }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/deploy_key "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<'EOF'
+          set -euo pipefail
+          cd "${DEPLOY_PATH}"
+          PREV_TAG=$(cat .current_image_tag 2>/dev/null || echo "latest")
+          echo "${IMAGE_TAG}" > .current_image_tag
+          docker compose pull
+          docker compose up -d --remove-orphans
+          for i in $(seq 1 12); do
+            if curl -fsS http://127.0.0.1:8080/ready >/dev/null; then
+              echo "Deployment healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Health check failed; rolling back to ${PREV_TAG}"
+          echo "${PREV_TAG}" > .current_image_tag
+          IMAGE_TAG="${PREV_TAG}" docker compose up -d --remove-orphans
+          exit 1
+          EOF

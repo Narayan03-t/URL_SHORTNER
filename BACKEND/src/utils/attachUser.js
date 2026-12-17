@@ -1,18 +1,13 @@
-import { findUserById } from "../dao/user.dao.js"
-import { verifyToken } from "./helper.js"
+import { resolveUserFromRequest } from "../middleware/auth.middleware.js";
 
-export const attachUser = async (req, res, next) => {
-    const token = req.cookies.accessToken
-    if(!token) return next()
-
-    try {
-        const decoded = verifyToken(token)
-        const user = await findUserById(decoded)
-        if(!user) return next()
-        req.user = user
-        next()
-    } catch (error) {
-        console.log(error)
-        next()
+export const attachUser = async (req, _res, next) => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (user) {
+      req.user = user;
     }
-}
+  } catch {
+    // Unauthenticated or expired token is allowed on public routes
+  }
+  next();
+};

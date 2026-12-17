@@ -1,7 +1,23 @@
-import express from 'express';
-import { createShortUrl } from '../controller/short_url.controller.js';
-const router = express.Router();
+import express from "express";
+import {
+  checkAlias,
+  createShortUrl,
+  deleteUrl,
+  getUrlAnalytics,
+  updateUrl,
+} from "../controller/short_url.controller.js";
+import { getAllUserUrls } from "../controller/user.controller.js";
+import { authMiddleware } from "../middleware/auth.middleware.js";
 
-router.post("/",createShortUrl);
+export const createUrlRouter = (createRateLimiter) => {
+  const router = express.Router();
 
-export default router;
+  router.post("/", createRateLimiter, createShortUrl);
+  router.get("/", authMiddleware, getAllUserUrls);
+  router.get("/check-alias/:alias", createRateLimiter, checkAlias);
+  router.get("/:id/analytics", authMiddleware, getUrlAnalytics);
+  router.patch("/:id", authMiddleware, updateUrl);
+  router.delete("/:id", authMiddleware, deleteUrl);
+
+  return router;
+};

@@ -1,116 +1,143 @@
-import React, { useState } from 'react';
-import { registerUser } from '../api/user.api';
-import { useDispatch } from 'react-redux';
-import { login } from '../store/slice/authSlice';
-import { useNavigate } from '@tanstack/react-router';
+import React, { useState } from "react";
+import { useDispatch } from "react-redux";
+import { useNavigate } from "@tanstack/react-router";
+import { registerUser } from "../api/user.api";
+import { login } from "../store/slice/authSlice";
+import { queryClient } from "../main";
 
-const RegisterForm = ({state}) => {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+const RegisterForm = ({ onSwitchToLogin }) => {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
+  const [error, setError] = useState("");
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();    
-    
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+
+    if (name.trim().length < 2) {
+      setError("Full name must be at least 2 characters.");
       return;
     }
-    
+    if (!email.includes("@")) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long.");
+      return;
+    }
+
     setLoading(true);
-    setError('');
-    
+    setError("");
+
     try {
-      const data = await registerUser(name, password, email);
-      setLoading(false);
-      dispatch(login(data.user))
-      navigate({to:"/dashboard"})
-      setLoading(false);
+      const data = await registerUser({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
+      dispatch(login(data.user));
+      queryClient.setQueryData(["currentUser"], { user: data.user });
+      navigate({ to: "/dashboard" });
     } catch (err) {
+      setError(err.message || "Registration failed. Please try again.");
+    } finally {
       setLoading(false);
-      setError(err.message || 'Registration failed. Please try again.');
     }
   };
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div onSubmit={handleSubmit} className="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4">
-        <h2 className="text-2xl font-bold text-center mb-6">Create an Account</h2>
-        
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="bg-white border border-slate-200 shadow-sm rounded-2xl px-8 pt-7 pb-8"
+      >
+        <h1 className="text-2xl font-bold text-slate-900 text-center">Create an account</h1>
+        <p className="text-sm text-slate-500 text-center mt-1 mb-6">
+          Unlock custom aliases, link management, and click analytics
+        </p>
+
         {error && (
-          <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">
+          <div
+            role="alert"
+            className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg"
+          >
             {error}
           </div>
         )}
-        
+
         <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="name">
-            Full Name
+          <label className="block text-slate-700 text-sm font-medium mb-1.5" htmlFor="register-name">
+            Full name
           </label>
           <input
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            id="name"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            id="register-name"
             type="text"
-            placeholder="Full Name"
+            autoComplete="name"
+            placeholder="Alex Rivera"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
           />
         </div>
-        
+
         <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="email">
-            Email
+          <label className="block text-slate-700 text-sm font-medium mb-1.5" htmlFor="register-email">
+            Email address
           </label>
           <input
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            id="email"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            id="register-email"
             type="email"
-            placeholder="Email"
+            autoComplete="email"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
           />
         </div>
-        
-        <div className="mb-4">
-          <label className="block text-gray-700 text-sm font-bold mb-2" htmlFor="password">
+
+        <div className="mb-6">
+          <label className="block text-slate-700 text-sm font-medium mb-1.5" htmlFor="register-password">
             Password
           </label>
           <input
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-            id="password"
+            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            id="register-password"
             type="password"
-            placeholder="******************"
+            autoComplete="new-password"
+            placeholder="Minimum 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             minLength={6}
           />
         </div>
-    
-        
-        <div className="flex items-center justify-between">
+
+        <button
+          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          type="submit"
+          disabled={loading}
+        >
+          {loading ? "Creating account..." : "Create account"}
+        </button>
+
+        <p className="text-center mt-5 text-sm text-slate-600">
+          Already have an account?{" "}
           <button
-            className={`bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline w-full ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
-            type="submit"
-            onClick={handleSubmit}
-            disabled={loading}
+            type="button"
+            onClick={onSwitchToLogin}
+            className="font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
           >
-            {loading ? 'Creating...' : 'Create Account'}
+            Sign in
           </button>
-        </div>
-        
-        <div className="text-center mt-4">
-          <p className="cursor-pointer text-sm text-gray-600">
-            Already have an account? <span onClick={()=>state(true)} className="text-blue-500 hover:text-blue-700">Sign In</span>
-          </p>
-        </div>
-      </div>
+        </p>
+      </form>
     </div>
   );
 };

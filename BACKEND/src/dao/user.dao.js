@@ -1,24 +1,27 @@
-import User from "../models/user.model.js"
-import UrlModel from "../models/short_url.model.js"
+import User from "../models/user.model.js";
+import { ConflictError } from "../utils/errorHandler.js";
 
 export const findUserByEmail = async (email) => {
-    return await User.findOne({email})
-}
+  return await User.findOne({ email: email.toLowerCase() });
+};
 
-export const findUserByEmailByPassword = async (email) => {
-    return await User.findOne({email}).select('+password')
-}
+export const findUserByEmailWithPassword = async (email) => {
+  return await User.findOne({ email: email.toLowerCase() }).select("+password");
+};
 
 export const findUserById = async (id) => {
-    return await User.findById(id)
-}
+  return await User.findById(id);
+};
 
 export const createUser = async (name, email, password) => {
-    const newUser = new User({name, email, password})
-    await newUser.save()
-    return newUser
-}
-
-export const getAllUserUrlsDao = async (id) => {
-    return await UrlModel.find({user:id})
-}
+  try {
+    const newUser = new User({ name, email: email.toLowerCase(), password });
+    await newUser.save();
+    return newUser;
+  } catch (err) {
+    if (err.code === 11000) {
+      throw new ConflictError("An account with this email already exists", "USER_EXISTS");
+    }
+    throw err;
+  }
+};
